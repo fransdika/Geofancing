@@ -38,7 +38,7 @@ Route::get('/api/getRoadSegmentPTDs/{ptd}', [MapController::class, 'getRoadSegme
 Route::get('/api/getRoadSegmentMaster', [MapController::class, 'getRoadSegmentMaster']);
 Route::get('/api/getPTDActual/{ptd}', [MapController::class, 'getPTDActual']);
 Route::get('/api/markersActual/{ptd}', [MapController::class, 'markersActual']);
-Route::get('/api/getRoadSegmentPlan', [MapController::class, 'getRoadSegmentPlan']);
+Route::get('/api/getRoadSegmentPlan/{id}', [MapController::class, 'getRoadSegmentPlan']);
 
 
 
