@@ -3,6 +3,10 @@
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\MapController;
+use App\Http\Controllers\PTDMasterController;
+use App\Http\Controllers\SiteMasterController;
+use App\Http\Controllers\RoadMasterController;
+use App\Http\Controllers\DisposalMasterController;
 use Illuminate\Http\Request;
 /*
 |--------------------------------------------------------------------------
@@ -24,7 +28,7 @@ use Illuminate\Http\Request;
 Route::get('/api/markers', [MapController::class, 'getMarkers']);
 Route::get('/api/markersDB/{ptd_id}', [MapController::class, 'getMarkersDB']);
 Route::get('/api/units', [MapController::class, 'getUnit']);
-Route::get('/api/ptds', [MapController::class, 'getPtd']);  
+Route::get('/api/ptds', [MapController::class, 'getPtd']);
 Route::get('/draw', [MapController::class, 'drawObject']);
 Route::get('/mapRadius', [MapController::class, 'mapRadius']);
 Route::get('/mapCurvePolyline', [MapController::class, 'mapCurvePolyline']);
@@ -77,3 +81,20 @@ Route::post('/save-geojson', function (Request $request) {
 
     return response()->json(['message' => 'Saved successfully']);
 });
+
+
+// Place data route BEFORE resource to avoid being captured by {ptd_master}
+Route::get('ptd-master/data', [PTDMasterController::class, 'data'])->name('ptd-master.data');
+Route::resource('ptd-master', PTDMasterController::class);
+
+// Master Site routes (data before resource to avoid show conflict)
+Route::get('site-master/data', [SiteMasterController::class, 'data'])->name('site-master.data');
+Route::resource('site-master', SiteMasterController::class);
+
+// Master Road routes
+Route::get('road-master/data', [RoadMasterController::class, 'data'])->name('road-master.data');
+Route::resource('road-master', RoadMasterController::class);
+
+// Master Disposal routes
+Route::get('disposal-master/data', [DisposalMasterController::class, 'data'])->name('disposal-master.data');
+Route::resource('disposal-master', DisposalMasterController::class);

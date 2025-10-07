@@ -14,18 +14,23 @@
 
           <!--navigation-->
           <ul class="metismenu" id="sidenav">
-              <li class="menu-label">Master PTD</li>
               <li>
                   <a href="javascript:;" class="has-arrow">
-                      <div class="parent-icon"><i class="material-icons-outlined">inventory_2</i>
-                      </div>
-                      <div class="menu-title">Master PTD</div>
+                      <div class="parent-icon"><i class="material-icons-outlined">dataset</i></div>
+                      <div class="menu-title">Master Data</div>
                   </a>
                   <ul>
-                      <li><a href="{{ url('/ptdMasterSetUp') }}"><i class="material-icons-outlined">arrow_right</i>Set Up PTD</a>
-                      </li>
-                     
+                      <li><a href="{{ route('site-master.index') }}"><i class="material-icons-outlined">arrow_right</i>Site</a></li>
+                      <li><a href="{{ route('ptd-master.index') }}"><i class="material-icons-outlined">arrow_right</i>PTD</a></li>
+                      <li><a href="{{ route('road-master.index') }}"><i class="material-icons-outlined">arrow_right</i>Road</a></li>
+                      <li><a href="{{ route('disposal-master.index') }}"><i class="material-icons-outlined">arrow_right</i>Disposal</a></li>
                   </ul>
+              </li>
+              <li>
+                  <a href="{{ url('/ptdMasterSetUp') }}">
+                      <div class="parent-icon"><i class="material-icons-outlined">map</i></div>
+                      <div class="menu-title">PTD Master Setup</div>
+                  </a>
               </li>
 
 
