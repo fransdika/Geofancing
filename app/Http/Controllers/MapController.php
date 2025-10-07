@@ -86,10 +86,10 @@ class MapController extends Controller
         // ]);
         return response()->json($data);
     }
-    public function getRoadSegmentPlan()
+    public function getRoadSegmentPlan($id)
     {
         // $sql="SELECT ROW_NUMBER() OVER(ORDER BY PTD) AS ID,PTD FROM header GROUP BY PTD"
-        $sql="SELECT distinct RoadSegment from header";
+        $sql="SELECT DISTINCT header.RoadSegment FROM (SELECT  PTD from getComparisonPTDPlanActual()  WHERE id=$id ) a INNER JOIN header ON a.PTD=REPLACE(header.PTD,'Via','From')";
         $data = DB::select($sql);
 
         // $formatted = array_map(function ($item) {
@@ -136,7 +136,8 @@ class MapController extends Controller
 
     public function indexPtd()
     {
-        return view('ptdMasterSetUp');
+        $blobBaseUrl = config('app.blob_base_url');
+        return view('ptdMasterSetUp',['blobBaseUrl' => env('BLOB_BASE_URL')]);
         // return view('ptdMasterSetUpCurveLine');
     }
 
@@ -146,32 +147,22 @@ class MapController extends Controller
     {
         $ptd_ex=explode('_', $ptd);
         $sql="
-            SELECT 
-            a.*, ISNULL(ROUND(AVGSpeedSegment,0,0),0) AS AVGSpeedSegment
-            FROM(
-            SELECT * 
-            FROM getRoadSegment() 
-            WHERE id IN($ptd_ex[0]) 
-            ) a
-            LEFT JOIN
-            (
-                SELECT DISTINCT PTDName,RoadSegment,AVGSpeedSegment FROM
-
-                (
-                SELECT 
-                    DENSE_RANK() OVER(PARTITION BY PTDName ORDER BY TrDate DESC) rn,
-                    * FROM ptdActual
-                WHERE IsMostPassed=1 
-                ) a WHERE rn=1
-            ) b
-            ON a.PTD=b.PTDName AND a.RoadSegment=b.RoadSegment
-            ORDER BY RouteNumber
+           SELECT * FROM   [dbo].[getRoadSegment]($ptd_ex[0]) 
+           -- WHERE id IN($ptd_ex[0]) 
         ";
-        $data = DB::select($sql);
+        // echo count(explode(',',$ptd_ex[0]));
+        // if (count($ptd_ex)>1) {
+        //     $data=[];
+        // }else{
+        //     $data = DB::select($sql);
+        // }
+
         $status=1;        
         if (count(explode(',',$ptd_ex[0]))>1) {
             $data=[];
             $status=0;
+        }else{
+              $data = DB::select($sql);
         }
 
         $sqlActual="SELECT TOP 3 id,TrDate AS Date, WayPoint AS RoadSegment, mostRoute AS MostRoute, JumlahLoader,Loader FROM MHR_F_Opseng_ADT_Apps_LatestRoutePTDActualSummary WHERE REPLACE(PtdName,'Via','From')='".$ptd_ex[1]."' ORDER BY MostRoute DESC";

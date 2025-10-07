@@ -85,6 +85,16 @@ body.dark-mode .leaflet-tooltip.route-num-label{ background:rgba(0,0,0,.75); }
 .select2-container--default .select2-selection--single .select2-selection__arrow {
   height: 38px;
 }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+/* Highlight the clicked row */
+#ptdTable tbody tr.table-active > * {
+  background-color: #dbeafe !important;  /* light blue */
+  color: #0f172a;                         /* readable text */
+}
+/* Optional: nicer hover + pointer */
+#ptdTable tbody tr { cursor: pointer; }
+#ptdTable tbody tr:hover > * { background-color: #eef2ff; }
 </style>
 @endpush
 
@@ -109,20 +119,19 @@ body.dark-mode .leaflet-tooltip.route-num-label{ background:rgba(0,0,0,.75); }
           <tr>
             <th style="text-align:center" rowspan="2">PTD</th>
             <th style="text-align:center" colspan="3">Plan VS Actual (Latest Most Actual)</th>
-            <th rowspan="2" style="text-align:center;">Freq. H</th>
-            <th rowspan="2" style="text-align:center;">Freq. H-1</th>
             <th rowspan="2" style="text-align:center;">Ptd Suggestion</th>
           </tr>
           <tr>
             <th style="text-align:center;">Comply %</th>
-            <th style="text-align:center;">Missing Route %</th>
-            <th style="text-align:center;">Mismatch Route %</th>
+            <th style="text-align:center;">Missing Plan %</th>
+            <th style="text-align:center;">Missing Actual %</th>
           </tr>
         </thead>
         <tbody></tbody>
       </table>
     </div>
 
+   
     <hr>
     <div class="row">
       <div class="col-lg-7 mb-3">
@@ -164,14 +173,17 @@ body.dark-mode .leaflet-tooltip.route-num-label{ background:rgba(0,0,0,.75); }
 /* ==========================================
    ============  CONFIG & HELPERS  ==========
    ========================================== */
-  const API = {
+   // pastikan ada fallback kalau belum dikirim
+   const BLOB_BASE_URL = @json(rtrim($blobBaseUrl ?? '', '/'));
+
+   const API = {
     ptds   : '/api/ptds',
     planned: function(id){ return '/api/markersDB/' + encodeURIComponent(id); },
     actual : function(id){ return '/api/markersActual/' + encodeURIComponent(id); },
     rs     : function(arg){ return '/api/getRoadSegmentPTDs/' + arg; },
-    rsp    : '/api/getRoadSegmentPlan'
+    rsp    :  function(id){ return '/api/getRoadSegmentPlan/' + encodeURIComponent(id); }
   };
-  const BLOB_BASE_URL = @json(config('services.blob.base_url'));
+  // const BLOB_BASE_URL = @json(rtrim(env('BLOB_BASE_URL'), '/'));;
 
 
   const distinctColors = ['blue','orange','purple','violet','grey','black','yellow','pink','brown'];
@@ -183,17 +195,17 @@ body.dark-mode .leaflet-tooltip.route-num-label{ background:rgba(0,0,0,.75); }
   let tablePTDClickedabel='';
   let dataSaveAble = [];
 
-// ajax guards
-let plannedReq=null, plannedToken=0;
-let actualReq =null, actualToken =0;
+  // ajax guards
+  let plannedReq=null, plannedToken=0;
+  let actualReq =null, actualToken =0;
+  let roadSegmentReq =null;
+  // toggles
+  let labelsHidden=false;  // LBL button state
+  let numbersHidden=false; // 123 button state
+  let actualVisible=true;  // ACT button state
+  let isAllMode=false;     // true when "ALL PTD" selected
 
-// toggles
-let labelsHidden=false;  // LBL button state
-let numbersHidden=false; // 123 button state
-let actualVisible=true;  // ACT button state
-let isAllMode=false;     // true when "ALL PTD" selected
-
-let lblBtn=null, numBtn=null;
+  let lblBtn=null, numBtn=null;
 
 /* ==========================================
    ===============  MAP SETUP  ==============
@@ -244,6 +256,7 @@ distancePanel.onAdd=function(){ const div=L.DomUtil.create('div'); div.id='dista
 distancePanel.addTo(map);
 function updateDistancePanel(text){ const el=document.getElementById('distance-panel'); if(el) el.textContent=text; }
 
+
 /* ==========================================
    =====  SAFE PARSE & GROUPING HELPERS  ====
    ========================================== */
@@ -280,6 +293,16 @@ function canConnect(a,b){
   return A.distanceTo(B) <= MAX_SEG_METERS;
 }
 
+// 2) Debounce helper + wrapper satu pintu
+function debounce(fn, delay=300){
+  let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), delay); };
+}
+function recomputeNow(){
+  // if (typeof loadTableMarkers === 'function') loadTableMarkers();
+  computeTableDistances();
+}
+const recompute = debounce(recomputeNow, 300);
+
 /* ==========================================
    ============  MAP CONTROLS  ==============
    ========================================== */
@@ -289,33 +312,33 @@ function canConnect(a,b){
     if(lblBtn){ lblBtn.classList.toggle('is-off', labelsHidden);  lblBtn.title = labelsHidden  ? 'Show labels'        : 'Hide labels'; }
     if(numBtn){ numBtn.classList.toggle('is-off', numbersHidden); numBtn.title = numbersHidden ? 'Show route numbers' : 'Hide route numbers'; }
   }
-// LBL
-const lblToggle=L.control({position:'topright'});
-lblToggle.onAdd=function(){ const div=L.DomUtil.create('div','leaflet-bar'); const a=L.DomUtil.create('a','ctrl-btn',div);
-a.href='#'; a.textContent='LBL'; lblBtn=a;
-L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,'dblclick',L.DomEvent.stop)
-.on(a,'click',()=>{ labelsHidden=!labelsHidden; applyToggleStates(); });
-applyToggleStates(); return div;
+  // LBL
+  const lblToggle=L.control({position:'topright'});
+  lblToggle.onAdd=function(){ const div=L.DomUtil.create('div','leaflet-bar'); const a=L.DomUtil.create('a','ctrl-btn',div);
+  a.href='#'; a.textContent='LBL'; lblBtn=a;
+  L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,'dblclick',L.DomEvent.stop)
+  .on(a,'click',()=>{ labelsHidden=!labelsHidden; applyToggleStates(); });
+  applyToggleStates(); return div;
 }; lblToggle.addTo(map);
 
-// 123
-const numToggle=L.control({position:'topright'});
-numToggle.onAdd=function(){ const div=L.DomUtil.create('div','leaflet-bar'); const a=L.DomUtil.create('a','ctrl-btn',div);
-a.href='#'; a.textContent='123'; numBtn=a;
-L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,'dblclick',L.DomEvent.stop)
-.on(a,'click',()=>{ numbersHidden=!numbersHidden; applyToggleStates(); });
-applyToggleStates(); return div;
+  // 123
+  const numToggle=L.control({position:'topright'});
+  numToggle.onAdd=function(){ const div=L.DomUtil.create('div','leaflet-bar'); const a=L.DomUtil.create('a','ctrl-btn',div);
+  a.href='#'; a.textContent='123'; numBtn=a;
+  L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,'dblclick',L.DomEvent.stop)
+  .on(a,'click',()=>{ numbersHidden=!numbersHidden; applyToggleStates(); });
+  applyToggleStates(); return div;
 }; numToggle.addTo(map);
 
-// ACT
-const actToggle=L.control({position:'topright'});
-actToggle.onAdd=function(){ const div=L.DomUtil.create('div','leaflet-bar'); const a=L.DomUtil.create('a','ctrl-btn',div);
-a.href='#'; a.title='Hide actual route'; a.textContent='ACT';
-L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,'dblclick',L.DomEvent.stop)
-.on(a,'click',()=>{ actualVisible=!actualVisible;
-  if(actualVisible){ actualGroup.addTo(map); actualNumLayer.addTo(map); a.title='Hide actual route'; a.classList.remove('is-off'); }
-  else{ map.removeLayer(actualGroup); map.removeLayer(actualNumLayer); a.title='Show actual route'; a.classList.add('is-off'); }
-}); return div;
+  // ACT
+  const actToggle=L.control({position:'topright'});
+  actToggle.onAdd=function(){ const div=L.DomUtil.create('div','leaflet-bar'); const a=L.DomUtil.create('a','ctrl-btn',div);
+  a.href='#'; a.title='Hide actual route'; a.textContent='ACT';
+  L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,'dblclick',L.DomEvent.stop)
+  .on(a,'click',()=>{ actualVisible=!actualVisible;
+    if(actualVisible){ actualGroup.addTo(map); actualNumLayer.addTo(map); a.title='Hide actual route'; a.classList.remove('is-off'); }
+    else{ map.removeLayer(actualGroup); map.removeLayer(actualNumLayer); a.title='Show actual route'; a.classList.add('is-off'); }
+  }); return div;
 }; actToggle.addTo(map);
 
 /* ==========================================
@@ -327,7 +350,7 @@ L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,
     if(!Array.isArray(data)||!data.length) return;
 
     const arr = Array.isArray(data[0]) ? data.flat() : data;
-    // console.log(arr)
+    // console.log(data)
     const groups={}; arr.forEach(p=>{ const k=groupKey(p); (groups[k] ||= []).push(p); });
 
     const isMulti = Object.keys(groups).length>1;
@@ -341,7 +364,7 @@ L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,
       const color = distinctColors[idx % distinctColors.length];
       let totalMeters=0;
       dataSaveAble = sorted;
-    // console.log(sortable)
+    // console.log(sorted);
     // SEGMENTS
     for(let i=0;i<sorted.length-1;i++){
       const a=sorted[i], b=sorted[i+1];
@@ -353,7 +376,8 @@ L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,
 
       L.polyline([A,B],{color:'white',weight:5,opacity:1,lineJoin:'round'}).addTo(plannedGroup);
       L.polyline([A,B],{
-        color:(b.Status||'').toLowerCase()==='good' ? 'green' : 'red',
+        // color:(b.Status||'').toLowerCase()==='good' ? 'green' : 'red',
+        color:'green',
         weight:4, opacity:.85
       }).addTo(plannedGroup)
       .bindPopup(
@@ -468,21 +492,71 @@ L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,
   }
 
 /* ==========================================
-   ============  DATA LOADERS  ==============
-   ========================================== */
-   function loadPlanned(routeId){
+  ============  DATA LOADERS  ==============
+  ========================================== */
+ let __plannedData=null, __actualData=null;
+
+  function loadPlanned(routeId){
     if(plannedReq && plannedReq.readyState!==4){ try{plannedReq.abort();}catch(_){} }
     const token=++plannedToken;
-    plannedReq=$.ajax({url:API.planned(routeId),dataType:'json'})
-    .done(resp=>{ if(token!==plannedToken) return; renderPlanned(resp,true); })
-    .fail((xhr,st)=>{ if(st!=='abort') console.error('planned error:',st); });
+    return $.ajax({ url:API.planned(routeId), dataType:'json' })
+      .done(resp => { if(token===plannedToken) __plannedData = resp; });
   }
+
   function loadActual(routeId){
     if(actualReq && actualReq.readyState!==4){ try{actualReq.abort();}catch(_){} }
     const token=++actualToken;
-    actualReq=$.ajax({url:API.actual(routeId),dataType:'json'})
-    .done(resp=>{ if(token!==actualToken) return; renderActual(resp); })
-    .fail((xhr,st)=>{ if(st!=='abort') console.error('actual error:',st); });
+    return $.ajax({ url:API.actual(routeId), dataType:'json' })
+      .done(resp => { if(token===actualToken) __actualData = resp; });
+  }
+  function loadRoadSegment(ptd_id){
+    const $el = $('#RoadSegmentPlan').prop('disabled', true).empty();
+    $el.append(new Option('Loading…', '', true, true));
+
+    if(roadSegmentReq && roadSegmentReq.readyState!==4){ try{ roadSegmentReq.abort(); }catch(_){} }
+
+    return (roadSegmentReq = $.ajax({ url: API.rsp(ptd_id), dataType:'json' }))
+      .done(data=>{
+        $el.empty().append(new Option('', '', false, false));
+        (data||[]).forEach(item => $el.append(new Option(item.RoadSegment, item.RoadSegment)));
+        initRoadSegmentPlanSelect2();
+      })
+      .fail((xhr,st)=>{
+        if(st!=='abort'){
+          $el.empty().append(new Option('Gagal memuat', '', true, true));
+        }
+      })
+      .always(()=> $el.prop('disabled', false));
+  }
+
+  function computeAvgSpeed(){
+    let sum = 0, count = 0;
+
+    $('#sortable td.avg').each(function(){
+      const val = parseFloat($(this).text());
+      if (Number.isFinite(val)){
+        sum += val;
+        count++;
+      }
+    });
+
+    const avg = count > 0 ? (sum / count) : 0;
+    console.log("Average Speed:", avg.toFixed(2));
+
+    $('#avgBadge').text('AvgSpeed: '+avg.toFixed(2)+' KMpH');
+  }
+  // Loader ringan di dalam #rs
+  function rsSkeleton(text='Loading…'){
+    $('#rs').html(`
+      <div class="p-3 small text-muted d-flex align-items-center" style="gap:.5rem">
+        <div style="
+          width:18px;height:18px;border:2px solid rgba(0,0,0,.2);
+          border-top-color:#666;border-radius:50%;
+          animation:spin .8s linear infinite
+        "></div>
+        <span>${text}</span>
+      </div>
+    `);
   }
 
 /* ==========================================
@@ -501,22 +575,26 @@ L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,
 
         let sugesStatus=''; let badgeStatus='';
         if (item.MatchPercentage>95)       { sugesStatus='Consistent';     badgeStatus='badge bg-success'; }
-        else if(item.MatchPercentage>50)   { sugesStatus='Need to Check';  badgeStatus='badge bg-warning'; }
+        else if(item.MatchPercentage>70)   { sugesStatus='Need to Check';  badgeStatus='badge bg-warning'; }
         else if((item.MatchPercentage>0) || (item.MatchPercentage==0 && item.MismatchPercentage==100))    { sugesStatus='Need to revise'; badgeStatus='badge bg-danger'; }
         else                               { sugesStatus='No Actual Found';}
 
         tbody.append(`<tr style="text-align:center" data-id="${id}" data-label="${PTD}">
           <td>${PTD}</td>
           <td>${nz(item.MatchPercentage)}%</td>
-          <td>${nz(item.MissingPercentage)}%</td>
-          <td>${nz(item.MismatchPercentage)}%</td>
-          <td>${Math.round(item.MostRouteH||0)}</td>
-          <td>${Math.round(item.MostRouteHm1||0)}</td>
+          <td>${nz(item.MissingPlanPercentage)}%</td>
+          <td>${nz(item.MissingActualPercentage)}%</td>
           <td><span class="${badgeStatus} rounded-pill ">${sugesStatus}</span></td>
           </tr>`);
       });
-    $('#ptdTable tbody tr').eq(0).trigger('click'); // auto pick ALL
-  });
+      const ptd_id = new URLSearchParams(location.search).get('id');
+      
+      if (ptd_id === null || ptd_id.trim() === ''){
+        $('#ptdTable tbody tr').eq(0).trigger('click'); 
+      }else{
+        $('#ptdTable tbody tr').eq(ptd_id).trigger('click'); 
+      }
+    });
   }
 
   $(document).on('click','#ptdTable tbody tr',function(){
@@ -526,27 +604,81 @@ L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,
     tablePTDClickedId=id;
     tablePTDClickedlabel=label;
     reloadAll(id,label);
+    // loadRoadSegment(id);
 
   });
-  function reloadAll(id,label){
-    if(id===0){ isAllMode=true;  labelsHidden=true;  numbersHidden=true; }
-    else      { isAllMode=false; labelsHidden=false; numbersHidden=false; }
+  function reloadAll(id, label){
+    // mode & toggles
+    isAllMode     = (id === 0);
+    labelsHidden  = isAllMode;
+    numbersHidden = isAllMode;
     applyToggleStates();
 
-    if(id===0){
-      const allIds=$('#ptdTable tbody tr').map((_,tr)=>Number($(tr).data('id'))).get().filter(v=>v>0);
-      const idsCsv=allIds.join(',');
-      if(!idsCsv){ plannedGroup.clearLayers(); plannedNumLayer.clearLayers(); updateDistancePanel('Distance: -'); return; }
-      loadPlanned(idsCsv);
-      // loadActual(idsCsv);
-      GetRoadSegmentPTDs(idsCsv+'_'+label);
-    }else{
-      loadPlanned(id);
-      loadActual(id);
-      GetRoadSegmentPTDs(id+'_'+label);
+    // kumpulkan semua id untuk ALL PTD
+    const idsCsv = $('#ptdTable tbody tr')
+      .map((_, tr) => Number($(tr).data('id')))
+      .get()
+      .filter(v => v > 0)
+      .join(',');
+
+    // abort request lama (kalau ada)
+    if (plannedReq     && plannedReq.readyState     !== 4) { try { plannedReq.abort(); } catch(_){} }
+    if (actualReq      && actualReq.readyState      !== 4) { try { actualReq.abort(); } catch(_){} }
+    if (roadSegmentReq && roadSegmentReq.readyState !== 4) { try { roadSegmentReq.abort(); } catch(_){} }
+
+    try {
+      if (id === 0) {
+        // ===== ALL PTD =====
+        if (!idsCsv){
+          plannedGroup.clearLayers(); plannedNumLayer.clearLayers();
+          actualGroup.clearLayers();  actualNumLayer.clearLayers();
+          updateDistancePanel('Distance: -');
+          return;
+        }
+
+        const pPlanned = $.ajax({ url: API.planned(idsCsv), dataType: 'json' });
+        const pRS      = GetRoadSegmentPTDs(idsCsv + '_' + label); // ← loader di #rs
+        const pDrop    = loadRoadSegment(id);
+
+        $.when(pPlanned, pRS, pDrop).always(() => {
+          requestAnimationFrame(() => {
+            try {
+              const plannedData = pPlanned.responseJSON || [];
+              renderPlanned(plannedData, true);
+              map.invalidateSize(true);
+            } catch (err) {
+              console.error('render ALL failed:', err);
+            }
+          });
+        });
+
+      } else {
+        // ===== SINGLE PTD =====
+        const pPlanned = $.ajax({ url: API.planned(id), dataType: 'json' });
+        const pActual  = $.ajax({ url: API.actual(id),  dataType: 'json' });
+        const pRS      = GetRoadSegmentPTDs(id + '_' + label);     // ← loader di #rs
+        const pDrop    = loadRoadSegment(id);
+
+        $.when(pPlanned, pActual, pRS, pDrop).always(() => {
+          requestAnimationFrame(() => {
+            try {
+              const plannedData = pPlanned.responseJSON || [];
+              const actualData  = pActual.responseJSON  || [];
+              renderPlanned(plannedData, true);
+              renderActual(actualData);
+              map.invalidateSize(true);
+            } catch (err) {
+              console.error('render SINGLE failed:', err);
+            }
+          });
+        });
+      }
+    } catch (e) {
+      console.error(e);
     }
-    setTimeout(()=>map.invalidateSize(true),0);
   }
+
+
 
 /* ==========================================
    ====== ROAD SEGMENT PLAN (Select2)  ======
@@ -566,13 +698,7 @@ L.DomEvent.on(a,'click',L.DomEvent.stop).on(a,'mousedown',L.DomEvent.stop).on(a,
     }
   }
 
-// Load options and init Select2
-$.getJSON(API.rsp).done(data=>{
-  const $el = $('#RoadSegmentPlan').empty();
-  $el.append(new Option('', '', false, false)); // keep a blank first option
-  (data||[]).forEach(item => $el.append(new Option(item.RoadSegment, item.RoadSegment)));
-  initRoadSegmentPlanSelect2();
-});
+
 
 /* ==========================================
    ===== TABLE → MARKERS & TOTAL DIST   =====
@@ -601,71 +727,104 @@ $.getJSON(API.rsp).done(data=>{
 // }
 
 function computeTableDistances(){
-  const rows = Array.from(document.querySelectorAll('#rs #roadSegmentList tbody tr, #rs #sortable tr, #roadSegmentList tbody tr, #sortable tr'));
-  if (!rows.length){ updateDistancePanel('Table total: -'); return; }
+  const rows = $('#roadSegmentList tbody tr').toArray();
+  const n = rows.length;
+  if (n < 2){
+    $('#distance').text('Distance: -');
+    updateDistancePanel('Table total: -');
+    return;
+  }
 
-  let total=0;
-  for(let i=0;i<rows.length-1;i++){
-    const a = rows[i  ].querySelectorAll('td');
-    const b = rows[i+1].querySelectorAll('td');
-    if (a.length>=4 && b.length>=4){
-      const lngA = toNum(a[2].textContent);
-      const latA = toNum(a[3].textContent);
-      const lngB = toNum(b[2].textContent);
-      const latB = toNum(b[3].textContent);
-      if ([latA,lngA,latB,lngB].every(Number.isFinite)){
-        total += L.latLng(latA,lngA).distanceTo(L.latLng(latB,lngB));
-      }
+  let total = 0;
+  const R = 6371000, rad = Math.PI/180;
+
+  for (let i=1; i<n; i++){
+    const prev = rows[i-1].cells, curr = rows[i].cells;
+    const latA = parseFloat(prev[3].textContent);
+    const lonA = parseFloat(prev[2].textContent);
+    const latB = parseFloat(curr[3].textContent);
+    const lonB = parseFloat(curr[2].textContent);
+
+    if ([latA,lonA,latB,lonB].every(Number.isFinite)){
+      const dLat = (latB - latA) * rad;
+      const dLon = (lonB - lonA) * rad;
+      const x = dLon * Math.cos((latA + latB)/2 * rad);
+      const dist = Math.sqrt(x*x + dLat*dLat) * R;
+
+      curr[4].textContent = dist.toFixed(1);
+      total += dist;
+    } else {
+      curr[4].textContent = '0';
     }
   }
-  updateDistancePanel(`Table total: ${fmtDistance(total)}`);
+  rows[0].cells[4].textContent = '0';
+
+  const totalText = fmtDistance(total);
+
+  // cari badge dalam panel #rs
+  const $badgeDistance = $('#rs').find('#distance');
+  if ($badgeDistance.length) {
+    $badgeDistance.text('Distance:'+ totalText);
+  }
+  
+  updateDistancePanel(`Table total: ${totalText}`); // panel Leaflet
 }
+
+
+
 
 function bindTableDistanceRecalc(){
   const $tbl = $('#rs #roadSegmentList tbody').length
   ? $('#rs #roadSegmentList tbody')
   : ($('#rs #sortable').length ? $('#rs #sortable') : $());
 
-  if(!$tbl.length){ updateDistancePanel('Table total: -'); return; }
+  if(!$tbl.length){ 
+    updateDistancePanel('Table total: -'); 
+    return; 
+  }
 
-  computeTableDistances();
+  // panggil sekali saat inisialisasi
+  recompute();
 
-  // sortable?
-  $tbl.off('sortstop.compute').on('sortstop.compute', computeTableDistances);
+  // sortable stop → cukup panggil recompute()
+  $tbl.off('sortstop.compute').on('sortstop.compute', recompute);
 
-  // edits
+  // edits (keyup/change) → pakai debounce recompute
   $tbl.off('keyup.compute change.compute','td')
-  .on('keyup.compute change.compute','td', computeTableDistances);
+  .on('keyup.compute change.compute','td', recompute);
 
-  // add/remove rows
-  const obs = new MutationObserver(()=>computeTableDistances());
+  // add/remove rows (pakai MutationObserver) → recompute
+  const obs = new MutationObserver(()=>recompute());
   obs.observe($tbl[0], {childList:true, subtree:true});
 }
-
 // keep totals correct when deleting rows
 $(document).on('click','.delete-row',function(){
   $(this).closest('tr').remove();
-  loadTableMarkers();
-  computeTableDistances();
+  recompute();
+  // loadTableMarkers();
+  // computeTableDistances();
 });
 
 /* ==========================================
    ==============  RS PANEL  ================
    ========================================== */
    function GetRoadSegmentPTDs(param){
-    $.ajax({url:API.rs(param),type:'GET'}).done(html=>{
-      $('#rs').html(html);
-
-    // After RS is injected, (re)bind and compute
-    setTimeout(()=>{
-      bindTableDistanceRecalc();
-      // loadTableMarkers();      // also refresh markers from table
-      map.invalidateSize(true);
-    },0);
-
-    if(pickedMarker){ const p=pickedMarker.getLatLng(); updatePickInputs(p.lat,p.lng); }
-    const $scroller=$('#rs').find('.table-scroll'); if($scroller.length) $scroller.scrollTop(0);
-  });
+    rsSkeleton('Memuat daftar segmen…');         
+    return $.ajax({ url: API.rs(param), type:'GET' })
+      .done(html => {
+        $('#rs').html(html);
+        requestAnimationFrame(() => {
+          recompute();
+          computeAvgSpeed();
+          bindTableDistanceRecalc();
+          map.invalidateSize(true);
+        });
+      })
+      .fail((xhr,st)=>{
+        if(st!=='abort'){
+          $('#rs').html('<div class="p-3 small text-danger">Gagal memuat panel RS.</div>');
+        }
+      });
   }
 
 /* ==========================================
@@ -677,12 +836,17 @@ $(document).on('click','.delete-row',function(){
   });
 
    /* === LEGACY GLOBAL SHIMS (compat) === */
+   // MAIN FILE
    window.loadMarkersForRoute = function(routeId, data){
     try{
-      if(data && typeof renderPlanned==='function'){ renderPlanned(data,true); }
-      else if(typeof loadPlanned==='function'){ loadPlanned(routeId); }
-    }catch(e){ console.error('Shim loadMarkersForRoute error:', e); }
+      if (data && typeof renderPlanned === 'function') {
+        renderPlanned(data, false); 
+      } else if (typeof loadPlanned === 'function') {
+        loadPlanned(routeId, false); 
+      }
+    } catch(e){ console.error('Shim loadMarkersForRoute error:', e); }
   };
+
   window.loadMarkersForRouteActual = function(routeId, data){
     try{
       if(data && typeof renderActual==='function'){ renderActual(data); }
@@ -726,9 +890,10 @@ if(window.L && L.LayerGroup && !L.LayerGroup.prototype.bringToFront){
         <td style="display:none">${RouteY}</td>
         </tr>
         `);
-
-      loadTableMarkers();
-      computeTableDistances();
+      recompute()
+      if (typeof loadTableMarkers === 'function') loadTableMarkers();
+      // loadTableMarkers();
+      // computeTableDistances();
     }else{
       alert('please check blank values');
     }
@@ -736,32 +901,32 @@ if(window.L && L.LayerGroup && !L.LayerGroup.prototype.bringToFront){
 
 
   // ====== Konversi Lon/Lat -> X/Y (tanpa library) ======
-function lonLatToLocal(latitude, longitude) {
-  if (latitude == null || longitude == null) return [null, null];
+  function lonLatToLocal(latitude, longitude) {
+    if (latitude == null || longitude == null) return [null, null];
 
-  // 1) Titik referensi: [X_lokal, Y_lokal, Longitude, Latitude]
-  const ref = [
+    
+    const ref = [
     [2504.477,  1402.915, 115.44863162, -2.22267053], // REF_POINT_01
     [2504.477, 12328.705, 115.53130066, -2.16931905], // REF_POINT_02
     [11895.233,12328.705, 115.57688778, -2.24079928], // REF_POINT_03
     [11895.233, 1402.915, 115.49421296, -2.29415172], // REF_POINT_04
     [7059.458,  6827.898, 115.51179001, -2.23085250], // REF_POINT_05
-  ];
+    ];
 
-  // 2) Bangun matriks X (dengan intercept) dan target y (untuk X_lokal & Y_lokal)
-  const X = ref.map(r => [1, r[2], r[3]]);  // [1, Lon, Lat]
-  const yX = ref.map(r => [r[0]]);          // target X_lokal
-  const yY = ref.map(r => [r[1]]);          // target Y_lokal
 
-  // 3) Helper matriks
-  const transpose = m => m[0].map((_, j) => m.map(row => row[j]));
-  const multiply = (a, b) => {
-    const res = Array(a.length).fill(0).map(() => Array(b[0].length).fill(0));
-    for (let i = 0; i < a.length; i++) {
-      for (let k = 0; k < a[0].length; k++) {
-        const aik = a[i][k];
-        for (let j = 0; j < b[0].length; j++) res[i][j] += aik * b[k][j];
-      }
+    const X = ref.map(r => [1, r[2], r[3]]);  
+    const yX = ref.map(r => [r[0]]);          
+    const yY = ref.map(r => [r[1]]);          
+
+
+    const transpose = m => m[0].map((_, j) => m.map(row => row[j]));
+    const multiply = (a, b) => {
+      const res = Array(a.length).fill(0).map(() => Array(b[0].length).fill(0));
+      for (let i = 0; i < a.length; i++) {
+        for (let k = 0; k < a[0].length; k++) {
+          const aik = a[i][k];
+          for (let j = 0; j < b[0].length; j++) res[i][j] += aik * b[k][j];
+        }
     }
     return res;
   };
@@ -780,9 +945,9 @@ function lonLatToLocal(latitude, longitude) {
     if (Math.abs(det) < 1e-12) return null;
     const inv = 1 / det;
     return [
-      [A*inv, D*inv, G*inv],
-      [B*inv, E*inv, H*inv],
-      [C*inv, F*inv, I*inv],
+    [A*inv, D*inv, G*inv],
+    [B*inv, E*inv, H*inv],
+    [C*inv, F*inv, I*inv],
     ];
   };
   const solveBeta = (X, y) => {
