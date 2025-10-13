@@ -1,10 +1,10 @@
 @extends('layouts.mat_app')
 
-@section('title', 'Tambah Master Site')
+@section('title', 'Create Master Site')
 
 @section('content')
 <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-3">
-  <div class="breadcrumb-title pe-3">Tambah Master Site</div>
+  <div class="breadcrumb-title pe-3">Create Master Site</div>
   <div class="ms-auto"><a href="{{ route('site-master.index') }}" class="btn btn-sm btn-outline-secondary">Kembali</a></div>
 </div>
 
@@ -29,4 +29,3 @@
     @endif
   </script>
 @endpush
-

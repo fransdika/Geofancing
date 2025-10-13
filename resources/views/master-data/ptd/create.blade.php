@@ -1,11 +1,11 @@
 @extends('layouts.mat_app')
 
-@section('title', 'Tambah Master PTD')
+@section('title', 'Create Master PTD')
 
 @section('content')
 <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-3">
-  <div class="breadcrumb-title pe-3">Tambah Master PTD</div>
-  <div class="ms-auto"><a href="{{ route('ptd-master.index') }}" class="btn btn-sm btn-outline-secondary">Kembali</a></div>
+  <div class="breadcrumb-title pe-3">Create Master PTD</div>
+  <div class="ms-auto"><a href="{{ route('ptd-master.index') }}" class="btn btn-sm btn-outline-secondary">Back</a></div>
   </div>
 
 <div class="card">
@@ -22,10 +22,10 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script>
     @if(session('success'))
-      Swal.fire({ icon:'success', title:'Berhasil', text:'{{ session('success') }}' });
+      Swal.fire({ icon:'success', title:'Success', text:'{{ session('success') }}' });
     @endif
     @if(session('error'))
-      Swal.fire({ icon:'error', title:'Gagal', text:'{{ session('error') }}' });
+      Swal.fire({ icon:'error', title:'Error', text:'{{ session('error') }}' });
     @endif
   </script>
 @endpush

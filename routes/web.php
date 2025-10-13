@@ -7,6 +7,10 @@ use App\Http\Controllers\PTDMasterController;
 use App\Http\Controllers\SiteMasterController;
 use App\Http\Controllers\RoadMasterController;
 use App\Http\Controllers\DisposalMasterController;
+use App\Http\Controllers\RoadSegmentMasterController;
+use App\Http\Controllers\WaypointMasterController;
+use App\Http\Controllers\PitMasterController;
+use App\Http\Controllers\EquipmentMasterController;
 use Illuminate\Http\Request;
 /*
 |--------------------------------------------------------------------------
@@ -98,3 +102,19 @@ Route::resource('road-master', RoadMasterController::class);
 // Master Disposal routes
 Route::get('disposal-master/data', [DisposalMasterController::class, 'data'])->name('disposal-master.data');
 Route::resource('disposal-master', DisposalMasterController::class);
+
+// Master Road Segment routes
+Route::get('road-segment-master/data', [RoadSegmentMasterController::class, 'data'])->name('road-segment-master.data');
+Route::resource('road-segment-master', RoadSegmentMasterController::class);
+
+// Master Waypoint routes
+Route::get('waypoint-master/data', [WaypointMasterController::class, 'data'])->name('waypoint-master.data');
+Route::resource('waypoint-master', WaypointMasterController::class);
+
+// Master Pit routes
+Route::get('pit-master/data', [PitMasterController::class, 'data'])->name('pit-master.data');
+Route::resource('pit-master', PitMasterController::class);
+
+// Master Equipment routes
+Route::get('equipment-master/data', [EquipmentMasterController::class, 'data'])->name('equipment-master.data');
+Route::resource('equipment-master', EquipmentMasterController::class);

@@ -11,7 +11,7 @@
 <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-3">
   <div class="breadcrumb-title pe-3">Master Site</div>
   <div class="ms-auto">
-    <a href="{{ route('site-master.create') }}" class="btn btn-primary">Tambah</a>
+    <a href="{{ route('site-master.create') }}" class="btn btn-primary">Add</a>
   </div>
 </div>
 
@@ -20,9 +20,9 @@
     <div class="row g-2 mb-3">
       <div class="col-md-3">
         <select id="statusFilter" class="form-select">
-          <option value="">Semua Status</option>
-          <option value="active">Aktif</option>
-          <option value="inactive">Nonaktif</option>
+          <option value="">All Status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
         </select>
       </div>
     </div>
@@ -32,9 +32,9 @@
         <thead>
           <tr>
             <th>ID</th>
-            <th>Nama Site</th>
+            <th>Site Name</th>
             <th>Status</th>
-            <th class="text-end">Aksi</th>
+            <th class="text-end">Actions</th>
           </tr>
         </thead>
       </table>
@@ -70,12 +70,12 @@
         columns: [
           { data: 'SiteID', name: 'SiteID' },
           { data: 'SiteName', name: 'SiteName' },
-          { data: 'IsActive', name: 'IsActive', render: d => d ? '<span class="badge bg-success">Aktif</span>' : '<span class="badge bg-secondary">Nonaktif</span>' },
+          { data: 'IsActive', name: 'IsActive', render: d => d ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-secondary">Inactive</span>' },
           { data: null, orderable: false, searchable: false, className: 'text-end', render: function(row){
               const editUrl = `/site-master/${row.SiteID}/edit`;
               const destroyUrl = `/site-master/${row.SiteID}`;
               const btnToggleClass = row.IsActive ? 'btn-outline-warning' : 'btn-outline-success';
-              const btnToggleText  = row.IsActive ? 'Nonaktifkan' : 'Aktifkan';
+              const btnToggleText  = row.IsActive ? 'Deactivate' : 'Activate';
               return `
                 <a href="${editUrl}" class="btn btn-sm btn-outline-primary">Edit</a>
                 <button type="button" data-url="${destroyUrl}" data-active="${row.IsActive?1:0}" class="btn btn-sm ${btnToggleClass} btn-toggle">${btnToggleText}</button>
@@ -91,19 +91,18 @@
       $(document).on('click', '.btn-toggle', function(){
         const url = $(this).data('url');
         const isActive = $(this).data('active') == 1;
-        const title = isActive ? 'Nonaktifkan Site ini?' : 'Aktifkan Site ini?';
-        const confirmText = isActive ? 'Ya, nonaktifkan' : 'Ya, aktifkan';
-        Swal.fire({ icon:'question', title, showCancelButton:true, confirmButtonText:confirmText, cancelButtonText:'Batal' })
+        const title = isActive ? 'Deactivate this Site?' : 'Activate this Site?';
+        const confirmText = isActive ? 'Yes, deactivate' : 'Yes, activate';
+        Swal.fire({ icon:'question', title, showCancelButton:true, confirmButtonText:confirmText, cancelButtonText:'Cancel' })
           .then(res=>{ if(res.isConfirmed){ $('#toggleForm').attr('action', url).trigger('submit'); } });
       });
 
       @if(session('success'))
-        Swal.fire({ icon:'success', title:'Berhasil', text:'{{ session('success') }}' });
+        Swal.fire({ icon:'success', title:'Success', text:'{{ session('success') }}' });
       @endif
       @if(session('error'))
-        Swal.fire({ icon:'error', title:'Gagal', text:'{{ session('error') }}' });
+        Swal.fire({ icon:'error', title:'Error', text:'{{ session('error') }}' });
       @endif
     });
   </script>
 @endpush
-
