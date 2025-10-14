@@ -24,6 +24,7 @@
                       <li><a href="{{ route('ptd-master.index') }}"><i class="material-icons-outlined">arrow_right</i>PTD</a></li>
                       <li><a href="{{ route('road-master.index') }}"><i class="material-icons-outlined">arrow_right</i>Road</a></li>
                       <li><a href="{{ route('road-segment-master.index') }}"><i class="material-icons-outlined">arrow_right</i>Road Segment</a></li>
+                      <li><a href="{{ route('ptd-road-segment-master.index') }}"><i class="material-icons-outlined">arrow_right</i>PTD Road Segment</a></li>
                       <li><a href="{{ route('disposal-master.index') }}"><i class="material-icons-outlined">arrow_right</i>Disposal</a></li>
                       <li><a href="{{ route('waypoint-master.index') }}"><i class="material-icons-outlined">arrow_right</i>Waypoint</a></li>
                       <li><a href="{{ route('pit-master.index') }}"><i class="material-icons-outlined">arrow_right</i>Pit</a></li>

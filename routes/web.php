@@ -12,6 +12,7 @@ use App\Http\Controllers\WaypointMasterController;
 use App\Http\Controllers\PitMasterController;
 use App\Http\Controllers\EquipmentMasterController;
 use App\Http\Controllers\PlanController;
+use App\Http\Controllers\PTDRoadSegmentMasterController;
 use Illuminate\Http\Request;
 /*
 |--------------------------------------------------------------------------
@@ -108,6 +109,10 @@ Route::resource('disposal-master', DisposalMasterController::class);
 Route::get('road-segment-master/data', [RoadSegmentMasterController::class, 'data'])->name('road-segment-master.data');
 Route::resource('road-segment-master', RoadSegmentMasterController::class);
 
+// Master PTD - Road Segment routes
+Route::get('ptd-road-segment-master/data', [PTDRoadSegmentMasterController::class, 'data'])->name('ptd-road-segment-master.data');
+Route::resource('ptd-road-segment-master', PTDRoadSegmentMasterController::class);
+
 // Master Waypoint routes
 Route::get('waypoint-master/data', [WaypointMasterController::class, 'data'])->name('waypoint-master.data');
 Route::resource('waypoint-master', WaypointMasterController::class);
@@ -127,7 +132,7 @@ Route::resource('equipment-master', EquipmentMasterController::class);
 // Route::get('/', [MapController::class, 'index']);
 Route::get('/api/ptd-plan-markers', [PlanController::class, 'getMarkers']);
 Route::get('/api/ptd-plan-markersDB/{ptd_id}', [PlanController::class, 'getMarkersDB']);
-Route::get('/api/ptd-plan-ptds', [PlanController::class, 'getPtd']);  
+Route::get('/api/ptd-plan-ptds', [PlanController::class, 'getPtd']);
 
 Route::get('/ptd-plan', [PlanController::class, 'indexPtd']);
 Route::get('/mapGuide', [PlanController::class, 'mapGuide']);
