@@ -1,5 +1,9 @@
 @extends('layouts.mat_app')
 
+@php
+  use Illuminate\Support\Str;
+@endphp
+
 @section('title', 'Link PTD dengan Road Segment')
 
 @section('content')
@@ -24,7 +28,7 @@
               <div class="ptd-list" style="max-height: 320px; overflow-y: auto;">
                 @foreach($ptds as $ptd)
                   @php($short = $ptd->PTDShortName ?? $ptd->PTDCode)
-                  <label class="form-check mb-2 p-2 rounded border" data-ptd-name="{{ \Illuminate\Support\Str::lower($short) }}">
+                  <label class="form-check mb-2 p-2 rounded border" data-ptd-name="{{ Str::lower($short) }}">
                     <input type="radio" name="PTDID" class="form-check-input me-2"
                       value="{{ $ptd->PTDID }}" {{ (int) old('PTDID') === (int) $ptd->PTDID ? 'checked' : '' }}>
                     <span class="fw-semibold">{{ $short }}</span>
@@ -66,8 +70,10 @@
                     @foreach($segments as $segment)
                       @php($name = $segment->SegmentName ?? $segment->SegmentCode)
                       <label class="list-group-item list-group-item-action d-flex justify-content-between align-items-center segment-item"
-                        data-segment-name="{{ \Illuminate\Support\Str::lower($name) }}">
-                        <span class="me-3">
+                        data-segment-name="{{ Str::lower($name) }}"
+                        data-segment-code="{{ Str::lower($segment->SegmentCode ?? '') }}"
+                        data-segment-display="{{ e($name) }}">
+                        <span class="segment-title me-3">
                           {{ $name }}
                           @if($segment->SegmentCode && $segment->SegmentName && $segment->SegmentCode !== $segment->SegmentName)
                             <small class="text-muted d-block">{{ $segment->SegmentCode }}</small>
@@ -104,8 +110,8 @@
                     @foreach($segments as $segment)
                       @php($name = $segment->SegmentName ?? $segment->SegmentCode)
                       @if(in_array((int) $segment->SegmentID, $selectedSegments, true))
-                        <div class="list-group-item d-flex justify-content-between align-items-center selected-item" data-segment-id="{{ $segment->SegmentID }}">
-                          <span>{{ $name }}</span>
+                    <div class="list-group-item d-flex justify-content-between align-items-center selected-item" data-segment-id="{{ $segment->SegmentID }}">
+                          <span class="selected-title">{{ $name }}</span>
                           <button class="btn btn-sm btn-outline-danger btn-remove" type="button" data-segment-id="{{ $segment->SegmentID }}">Remove</button>
                         </div>
                       @endif
@@ -148,6 +154,12 @@
       const ptdSearch = document.getElementById('ptdSearch');
       const ptdOptions = document.querySelectorAll('.ptd-list label');
 
+      const allSegmentItems = segList ? Array.from(segList.querySelectorAll('.segment-item')) : [];
+
+      if (totalSegments) {
+        totalSegments.textContent = allSegmentItems.length;
+      }
+
       const updateSelectedState = () => {
         const selectedItems = selectedList.querySelectorAll('.selected-item');
         const count = selectedItems.length;
@@ -160,29 +172,43 @@
         wrapper.className = 'list-group-item d-flex justify-content-between align-items-center selected-item';
         wrapper.dataset.segmentId = id;
         wrapper.innerHTML = `
-          <span>${name}</span>
+          <span class="selected-title">${name}</span>
           <button class="btn btn-sm btn-outline-danger btn-remove" type="button" data-segment-id="${id}">Remove</button>
         `;
         return wrapper;
+      };
+
+      const addSelectedRow = (id, name) => {
+        if (selectedList.querySelector(`[data-segment-id="${id}"]`)) {
+          return;
+        }
+        selectedList.appendChild(buildSelectedRow(id, name));
+      };
+
+      const removeSelectedRow = (id) => {
+        const row = selectedList.querySelector(`[data-segment-id="${id}"]`);
+        if (row) {
+          row.remove();
+        }
+      };
+
+      const checkboxDisplayName = (checkbox) => {
+        const container = checkbox.closest('.segment-item');
+        if (!container) return 'Segment ' + checkbox.value;
+        return container.dataset.segmentDisplay || container.querySelector('.segment-title')?.innerText.trim() || ('Segment ' + checkbox.value);
       };
 
       if (segList) {
         segList.addEventListener('change', function(e){
           if (!e.target.classList.contains('segment-switch')) return;
           const checkbox = e.target;
-          const container = checkbox.closest('.segment-item');
           const segId = checkbox.value;
-          const nameHolder = container ? container.querySelector('span') : null;
-          const name = nameHolder ? nameHolder.innerText.trim() : ('Segment ' + segId);
+          const name = checkboxDisplayName(checkbox);
 
           if (checkbox.checked) {
-            // prevent duplicates
-            if (!selectedList.querySelector(`[data-segment-id="${segId}"]`)) {
-              selectedList.appendChild(buildSelectedRow(segId, name));
-            }
+            addSelectedRow(segId, name);
           } else {
-            const selectedRow = selectedList.querySelector(`[data-segment-id="${segId}"]`);
-            if (selectedRow) { selectedRow.remove(); }
+            removeSelectedRow(segId);
           }
           updateSelectedState();
         });
@@ -191,12 +217,14 @@
       if (selectedList) {
         selectedList.addEventListener('click', function(e){
           if (!e.target.classList.contains('btn-remove')) return;
+          e.preventDefault();
           const segId = e.target.dataset.segmentId;
           const checkbox = segList.querySelector(`.segment-switch[value="${segId}"]`);
+          removeSelectedRow(segId);
           if (checkbox) {
             checkbox.checked = false;
-            checkbox.dispatchEvent(new Event('change'));
           }
+          updateSelectedState();
         });
       }
 
@@ -205,23 +233,27 @@
           const checked = segList.querySelectorAll('.segment-switch:checked');
           checked.forEach(cb => {
             cb.checked = false;
-            cb.dispatchEvent(new Event('change'));
+            removeSelectedRow(cb.value);
           });
+          updateSelectedState();
         });
       }
 
       if (segmentSearch) {
         segmentSearch.addEventListener('input', function(){
           const term = this.value.trim().toLowerCase();
-          const items = segList.querySelectorAll('.segment-item');
           let visibleCount = 0;
-          items.forEach(item => {
-            const match = item.dataset.segmentName.includes(term);
+          allSegmentItems.forEach(item => {
+            const nameAttr = (item.getAttribute('data-segment-name') || '').toLowerCase();
+            const codeAttr = (item.getAttribute('data-segment-code') || '').toLowerCase();
+            const displayAttr = (item.getAttribute('data-segment-display') || '').toLowerCase();
+            const match = !term || nameAttr.includes(term) || codeAttr.includes(term) || displayAttr.includes(term);
             item.style.display = match ? '' : 'none';
             if (match) visibleCount++;
           });
           if (totalSegments) {
-            totalSegments.textContent = visibleCount;
+            const total = allSegmentItems.length;
+            totalSegments.textContent = term ? `${visibleCount}/${total}` : `${total}`;
           }
         });
       }
@@ -231,7 +263,8 @@
           const term = this.value.trim().toLowerCase();
           let firstVisible = null;
           ptdOptions.forEach(option => {
-            const match = option.dataset.ptdName.includes(term);
+            const name = option.dataset.ptdName || '';
+            const match = !term || name.includes(term);
             option.style.display = match ? '' : 'none';
             if (match && !firstVisible) firstVisible = option;
           });
