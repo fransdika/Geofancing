@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class MasterEquipment extends Model
 {
-    protected $table = 'MasterEquipment';
+    protected $table = 'MHR_M_RMP_Equipment';
     protected $primaryKey = 'EquipmentID';
     public $incrementing = true; // identity
     public $timestamps = false;  // custom date columns

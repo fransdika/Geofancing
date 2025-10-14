@@ -16,7 +16,7 @@ class UpdateMasterSiteRequest extends FormRequest
         $id = $this->route('site_master')?->SiteID ?? null;
         return [
             // SiteID tidak diubah saat edit
-            'SiteName' => ['required','string','max:150','unique:MasterSite,SiteName,'.($id ?? 'NULL').',SiteID'],
+            'SiteName' => ['required','string','max:150','unique:MHR_M_RMP_Site,SiteName,'.($id ?? 'NULL').',SiteID'],
             'IsActive' => ['sometimes','boolean'],
         ];
     }

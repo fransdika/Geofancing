@@ -9,5 +9,5 @@ class PTDMaster extends Model
 {
     use HasFactory;
 
-    protected $table = 'MasterPTD';
+    protected $table = 'MHR_M_RMP_PTD';
 }

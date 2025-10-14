@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class MasterPTD extends Model
 {
-    protected $table = 'MasterPTD';
+    protected $table = 'MHR_M_RMP_PTD';
     protected $primaryKey = 'PTDID';
     public $incrementing = true;
     public $timestamps = false; // Using custom datetime columns

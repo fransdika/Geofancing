@@ -11,6 +11,7 @@ use App\Http\Controllers\RoadSegmentMasterController;
 use App\Http\Controllers\WaypointMasterController;
 use App\Http\Controllers\PitMasterController;
 use App\Http\Controllers\EquipmentMasterController;
+use App\Http\Controllers\PlanController;
 use Illuminate\Http\Request;
 /*
 |--------------------------------------------------------------------------
@@ -118,3 +119,26 @@ Route::resource('pit-master', PitMasterController::class);
 // Master Equipment routes
 Route::get('equipment-master/data', [EquipmentMasterController::class, 'data'])->name('equipment-master.data');
 Route::resource('equipment-master', EquipmentMasterController::class);
+
+
+
+//########################################################################### From ERD ###########################################################################
+
+// Route::get('/', [MapController::class, 'index']);
+Route::get('/api/ptd-plan-markers', [PlanController::class, 'getMarkers']);
+Route::get('/api/ptd-plan-markersDB/{ptd_id}', [PlanController::class, 'getMarkersDB']);
+Route::get('/api/ptd-plan-ptds', [PlanController::class, 'getPtd']);  
+
+Route::get('/ptd-plan', [PlanController::class, 'indexPtd']);
+Route::get('/mapGuide', [PlanController::class, 'mapGuide']);
+
+
+// CRUD
+Route::get('/api/getRoadSegmentPTDs/{ptd}', [PlanController::class, 'getRoadSegmentPTDs']);
+Route::get('/api/getRoadSegmentMaster', [PlanController::class, 'getRoadSegmentMaster']);
+Route::get('/api/getPTDActual/{ptd}', [PlanController::class, 'getPTDActual']);
+Route::get('/api/markersActual/{ptd}', [PlanController::class, 'markersActual']);
+Route::get('/api/getRoadSegmentPlan/{id}', [PlanController::class, 'getRoadSegmentPlan']);
+
+
+//########################################################################### From ERD ###########################################################################

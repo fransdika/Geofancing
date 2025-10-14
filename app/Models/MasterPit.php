@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class MasterPit extends Model
 {
-    protected $table = 'MasterPit';
+    protected $table = 'MHR_M_RMP_Pit';
     protected $primaryKey = 'PitID';
     public $incrementing = true; // identity
     public $timestamps = false;  // custom date columns

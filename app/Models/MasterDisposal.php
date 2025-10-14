@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class MasterDisposal extends Model
 {
-    protected $table = 'MasterDisposal';
+    protected $table = 'MHR_M_RMP_Disposal';
     protected $primaryKey = 'DispID';
     public $incrementing = true; // identity
     public $timestamps = false;  // custom date columns

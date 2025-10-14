@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class MasterSite extends Model
 {
-    protected $table = 'MasterSite';
+    protected $table = 'MHR_M_RMP_Site';
     protected $primaryKey = 'SiteID';
     public $incrementing = false; // manual input
     public $timestamps = false;   // custom date columns

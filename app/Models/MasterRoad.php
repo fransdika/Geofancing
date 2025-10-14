@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class MasterRoad extends Model
 {
-    protected $table = 'MasterRoad';
+    protected $table = 'MHR_M_RMP_Road';
     protected $primaryKey = 'RoadID';
     public $incrementing = true; // identity
     public $timestamps = false;  // custom date columns
