@@ -13,6 +13,7 @@ use App\Http\Controllers\PitMasterController;
 use App\Http\Controllers\EquipmentMasterController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\PTDRoadSegmentMasterController;
+use App\Http\Controllers\BoundaryController;
 use Illuminate\Http\Request;
 /*
 |--------------------------------------------------------------------------
@@ -130,7 +131,7 @@ Route::resource('equipment-master', EquipmentMasterController::class);
 //########################################################################### From ERD ###########################################################################
 
 // Route::get('/', [MapController::class, 'index']);
-Route::get('/api/ptd-plan-markers', [PlanController::class, 'getMarkers']);
+// Route::get('/api/ptd-plan-markers', [PlanController::class, 'getMarkers']);
 Route::get('/api/ptd-plan-markersDB/{ptd_id}', [PlanController::class, 'getMarkersDB']);
 Route::get('/api/ptd-plan-ptds', [PlanController::class, 'getPtd']);
 
@@ -139,11 +140,19 @@ Route::get('/mapGuide', [PlanController::class, 'mapGuide']);
 
 
 // CRUD
-Route::get('/api/getRoadSegmentPTDs/{ptd}', [PlanController::class, 'getRoadSegmentPTDs']);
-Route::get('/api/getRoadSegmentMaster', [PlanController::class, 'getRoadSegmentMaster']);
-Route::get('/api/getPTDActual/{ptd}', [PlanController::class, 'getPTDActual']);
-Route::get('/api/markersActual/{ptd}', [PlanController::class, 'markersActual']);
-Route::get('/api/getRoadSegmentPlan/{id}', [PlanController::class, 'getRoadSegmentPlan']);
+Route::get('/api/ptd-plan-getRoadSegmentPTDs/{ptd}', [PlanController::class, 'getRoadSegmentPTDs']);
+Route::get('/api/ptd-plan-getRoadSegmentMaster', [PlanController::class, 'getRoadSegmentMaster']);
+Route::get('/api/ptd-plan-getPTDActual/{ptd}', [PlanController::class, 'getPTDActual']);
+Route::get('/api/ptd-plan-markersActual/{ptd}', [PlanController::class, 'markersActual']);
+Route::get('/api/ptd-plan-getRoadSegmentPlan/{id}', [PlanController::class, 'getRoadSegmentPlan']);
 
 
 //########################################################################### From ERD ###########################################################################
+
+
+// Create Boundaries sample:
+
+
+Route::get('/boundaries', [BoundaryController::class, 'index'])->name('boundaries.index');
+Route::get('/api/boundaries', [BoundaryController::class, 'list'])->name('boundaries.list');
+Route::post('/api/boundaries', [BoundaryController::class, 'save'])->name('boundaries.save');
